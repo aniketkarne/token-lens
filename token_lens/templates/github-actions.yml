@@ -18,8 +18,14 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install token-lens
-        run: pip install 'token-lens>=1.0.0'
+        # token-lens is not published on PyPI — install from the repository.
+        run: pip install "token-lens @ git+https://github.com/aniketkarne/token-lens.git"
       - name: Run budget check
         run: |
-          token-lens check --config token-lens.yaml logs/*.jsonl
-        continue-on-error: true
+          shopt -s nullglob
+          traces=(logs/*.jsonl logs/*.ndjson)
+          if [ ${#traces[@]} -eq 0 ]; then
+            echo "no traces under logs/ — nothing to check"
+            exit 0
+          fi
+          token-lens check --config token-lens.yaml "${traces[@]}"

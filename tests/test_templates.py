@@ -23,6 +23,14 @@ def test_github_actions_template_exists_and_runs_check():
     assert "on:" in body
 
 
+def test_github_actions_template_budget_check_is_blocking():
+    """The scaffolded CI must actually fail the build on a budget breach."""
+    body = _read_template("github-actions.yml")
+    assert "continue-on-error" not in body
+    # token-lens is not on PyPI; a bare version pin can never install.
+    assert "token-lens>=" not in body
+
+
 def test_sample_trace_template_is_valid_json():
     body = _read_template("sample_trace.json")
     parsed = json.loads(body)
