@@ -73,7 +73,12 @@ def load_budget(path):
 
 
 def check_budget(cfg, report):
-    """Compare an AnalysisReport against a BudgetConfig; return all breaches."""
+    """Compare an AnalysisReport against a BudgetConfig; return all breaches.
+
+    A ``cost_usd`` budget that cannot be evaluated (the model has no known
+    price) returns a ``cost_unverified`` warning breach instead of a silent
+    pass — callers that gate on breaches fail closed.
+    """
     breaches = []
     if cfg.total_tokens is not None and report.total_tokens > cfg.total_tokens:
         breaches.append(BudgetBreach(code="total_tokens", actual=float(report.total_tokens), limit=float(cfg.total_tokens)))
@@ -82,8 +87,18 @@ def check_budget(cfg, report):
         actual = by_zone.get(zone_name, 0)
         if actual > limit:
             breaches.append(BudgetBreach(code=zone_name, actual=float(actual), limit=float(limit)))
-    if cfg.cost_usd is not None and report.estimated_cost_usd is not None and report.estimated_cost_usd > cfg.cost_usd:
-        breaches.append(BudgetBreach(code="cost_usd", actual=float(report.estimated_cost_usd), limit=float(cfg.cost_usd)))
+    if cfg.cost_usd is not None:
+        if report.estimated_cost_usd is None:
+            # Fail closed: a cost budget that cannot be evaluated must not
+            # report a silent pass.
+            breaches.append(BudgetBreach(
+                code="cost_unverified",
+                actual=0.0,
+                limit=float(cfg.cost_usd),
+                severity="warning",
+            ))
+        elif report.estimated_cost_usd > cfg.cost_usd:
+            breaches.append(BudgetBreach(code="cost_usd", actual=float(report.estimated_cost_usd), limit=float(cfg.cost_usd)))
     return breaches
 
 
