@@ -1,0 +1,48 @@
+name: cross-trace-contract
+
+on:
+  push:
+    paths:
+      - "token_lens/optimize.py"
+      - "token_lens/analyze.py"
+      - "token_lens/boilerplate.py"
+      - "token_lens/server.py"
+      - "tests/test_cross_trace_contract.py"
+      - "tests/test_rag_classification_contract.py"
+      - ".github/workflows/cross-trace-contract.yml"
+  pull_request:
+    paths:
+      - "token_lens/optimize.py"
+      - "token_lens/analyze.py"
+      - "token_lens/boilerplate.py"
+      - "token_lens/server.py"
+      - "tests/test_cross_trace_contract.py"
+      - "tests/test_rag_classification_contract.py"
+      - ".github/workflows/cross-trace-contract.yml"
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test]"
+
+      - name: Run cross-trace contract tests
+        run: |
+          python -m pytest \
+            tests/test_cross_trace_contract.py \
+            tests/test_rag_classification_contract.py \
+            -q

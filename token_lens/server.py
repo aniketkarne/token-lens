@@ -542,7 +542,7 @@ class _Handler(BaseHTTPRequestHandler):
             if not os.path.exists(db_path):
                 note = (
                     '<p class="muted">No store found at '
-                    + db_path
+                    + html_module.escape(db_path)
                     + ' — run <code>token-lens ingest --jsonl logs/req.jsonl</code> first.</p>'
                 )
             else:

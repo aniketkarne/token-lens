@@ -84,12 +84,33 @@ def _find_query_text(messages: list[MessageRecord]) -> str:
     return ""
 
 
+def _is_rag_message(m: MessageRecord) -> bool:
+    """True when a parsed message is RAG context.
+
+    The parser classifies RAG two ways and neither implies the other:
+
+    * by key hint (``context_docs``, ``search_results``, ...) — sets ``m.zone``
+      to ``ZoneKind.RAG`` and leaves ``metadata`` without a ``zone`` key;
+    * by an explicit per-message ``metadata.zone == "rag"`` — leaves ``m.zone``
+      at whatever the role implies.
+
+    Scoring chunks with one selector and ablation with the other made the two
+    mutually exclusive: the bundled sample trace got 4 chunks and no ablation,
+    a trace tagged via metadata got ablation and no chunks.
+    """
+
+    if m.zone == ZoneKind.RAG:
+        return True
+    meta = m.metadata if isinstance(m.metadata, dict) else {}
+    return str(meta.get("zone", "")).lower() == ZoneKind.RAG.value
+
+
 def _build_chunks(
     messages: list[MessageRecord], encoder
 ) -> tuple[list[ChunkInfo], str]:
     """Score every RAG / chunk-like message against the inferred query."""
 
-    rag = [m for m in messages if m.zone == ZoneKind.RAG]
+    rag = [m for m in messages if _is_rag_message(m)]
     if not rag:
         return [], ""
     query = _find_query_text(messages)
@@ -140,13 +161,13 @@ def analyze_trace(trace: Any, config: Mapping[str, Any] | None = None) -> Analys
     chunks, _query = _build_chunks(messages, encoder)
     boiler = aggregate_risk(chunks) if chunks else aggregate_risk([])
 
-    # Ablation: score RAG chunks (identified by metadata.zone=="rag") against
-    # the last user/human message as the query. None when no RAG zone present.
+    # Ablation: score RAG chunks against the inferred query. None when no RAG
+    # zone is present. Chunks and ablation now share one selector and one
+    # query, so the two features can never disagree about what RAG is.
     ablation = None
-    rag_chunks = [m for m in messages if (m.metadata or {}).get("zone") == "rag"]
+    rag_chunks = [m for m in messages if _is_rag_message(m)]
     if rag_chunks:
-        user_msgs = [m for m in messages if m.role in ("user", "human")]
-        query = user_msgs[-1].content if user_msgs else ""
+        query = _find_query_text(messages)
         ablation = score_chunk_usefulness(rag_chunks, query)
 
     cost, cost_label = estimate_cost(model, total_tokens, price_override)

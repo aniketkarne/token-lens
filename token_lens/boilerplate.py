@@ -74,10 +74,15 @@ def aggregate_risk(
 ):
     from .types import BoilerplateStats
 
+    # The signature accepts any Iterable, but the body walks it four times. A
+    # generator would be exhausted by the first pass, silently reporting
+    # avg_boilerplate_ratio=0.0 and high_risk=False for a real risk.
+    chunks = list(chunks)
     flagged = [c for c in chunks if c.boilerplate_ratio >= threshold or c.positional_penalty >= positional_threshold]
     flagged_tokens = sum(c.token_count for c in flagged)
-    avg_b = sum(c.boilerplate_ratio for c in chunks) / max(1, sum(1 for _ in chunks))
-    avg_p = sum(c.positional_penalty for c in chunks) / max(1, sum(1 for _ in chunks))
+    n = len(chunks) or 1
+    avg_b = sum(c.boilerplate_ratio for c in chunks) / n
+    avg_p = sum(c.positional_penalty for c in chunks) / n
     return BoilerplateStats(
         flagged_chunk_count=len(flagged),
         flagged_token_total=flagged_tokens,
